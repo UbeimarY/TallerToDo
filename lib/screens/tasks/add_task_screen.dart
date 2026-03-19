@@ -28,7 +28,6 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     'Job',
     'Education',
     'Sport',
-    'Personal',
     'More'
   ];
 
@@ -52,20 +51,20 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   }
 
   String get _formattedDateTime {
-    if (_selectedDate == null) return 'Seleccionar fecha';
+    if (_selectedDate == null) return 'Select Date In Calendar';
     final months = [
-      'Ene',
+      'Jan',
       'Feb',
       'Mar',
-      'Abr',
+      'Apr',
       'May',
       'Jun',
       'Jul',
-      'Ago',
+      'Aug',
       'Sep',
       'Oct',
       'Nov',
-      'Dic'
+      'Dec'
     ];
     final date =
         '${_selectedDate!.day} ${months[_selectedDate!.month - 1]} ${_selectedDate!.year}';
@@ -93,7 +92,6 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         child: child!,
       ),
     );
-
     if (date != null && mounted) {
       setState(() => _selectedDate = date);
       final time = await showTimePicker(
@@ -106,23 +104,19 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
           child: child!,
         ),
       );
-      if (time != null && mounted) {
-        setState(() => _selectedTime = time);
-      }
+      if (time != null && mounted) setState(() => _selectedTime = time);
     }
   }
 
-  Future<void> _confirmAdding() async {
+  Future<void> _confirm() async {
     if (_titleCtrl.text.trim().isEmpty) {
-      setState(() => _error = 'El título de la tarea es requerido');
+      setState(() => _error = 'Task title is required');
       return;
     }
-
     setState(() {
       _loading = true;
       _error = null;
     });
-
     try {
       await _taskService.createTask(
         title: _titleCtrl.text.trim(),
@@ -131,21 +125,11 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         category: _selectedCategory.isEmpty ? 'Job' : _selectedCategory,
         scheduledTime: _scheduledDateTime,
       );
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('¡Tarea agregada con éxito!'),
-            backgroundColor: AppTheme.primary,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-        Navigator.pop(context);
-      }
+      if (mounted) Navigator.pop(context);
     } on PostgrestException catch (e) {
       setState(() => _error = e.message);
     } catch (e) {
-      setState(() => _error = 'Error al guardar la tarea');
+      setState(() => _error = 'Error saving task');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -154,17 +138,17 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: AppTheme.background,
+        backgroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
-          icon:
-              const Icon(Icons.arrow_back_rounded, color: AppTheme.textPrimary),
+          icon: const Icon(Icons.arrow_back_rounded,
+              color: AppTheme.textPrimary, size: 22),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          'Agregar Tarea',
+          'Adding Task',
           style: GoogleFonts.poppins(
             fontSize: 18,
             fontWeight: FontWeight.w600,
@@ -177,7 +161,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         children: [
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -189,82 +173,66 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: Colors.red.shade200),
                       ),
-                      child: Text(
-                        _error!,
-                        style: GoogleFonts.poppins(
-                            fontSize: 13, color: Colors.red.shade700),
-                      ),
+                      child: Text(_error!,
+                          style: GoogleFonts.poppins(
+                              fontSize: 13, color: Colors.red.shade700)),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                   ],
-                  _buildTextField(
-                      controller: _titleCtrl, hint: 'Título de la tarea'),
+                  _inputField(
+                    controller: _titleCtrl,
+                    hint: 'Task Title',
+                  ),
                   const SizedBox(height: 14),
-                  _buildTextField(
+                  _inputField(
                     controller: _descCtrl,
-                    hint: 'Descripción',
-                    suffix: Text(
-                      '(No requerido)',
+                    hint: 'Description',
+                    maxLines: 4,
+                    trailing: Text(
+                      '(Not Required)',
                       style: GoogleFonts.poppins(
                           fontSize: 11, color: AppTheme.textHint),
                     ),
-                    maxLines: 4,
                   ),
                   const SizedBox(height: 16),
-                  _buildActionTile(
+                  _actionTile(
                     icon: Icons.calendar_month_outlined,
                     label: _formattedDateTime,
                     onTap: _pickDate,
                   ),
                   const SizedBox(height: 12),
-                  _buildActionTile(
+                  _actionTile(
                     icon: Icons.add_circle_outline_rounded,
-                    label: 'Archivos adicionales',
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Próximamente: adjuntar archivos'),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    },
+                    label: 'Additional Files',
+                    onTap: () {},
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 28),
                   Text(
-                    'Elegir Categoría',
+                    'Choose Category',
                     style: GoogleFonts.poppins(
                       fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       color: AppTheme.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 14),
-                  _buildCategoryChips(),
+                  _buildCategories(),
                 ],
               ),
             ),
           ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
-                  blurRadius: 12,
-                  offset: const Offset(0, -4),
-                ),
-              ],
-            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
             child: SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _loading ? null : _confirmAdding,
+                onPressed: _loading ? null : _confirm,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primary,
+                  backgroundColor: AppTheme.primaryDark,
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16)),
+                      borderRadius: BorderRadius.circular(14)),
                   padding: const EdgeInsets.symmetric(vertical: 18),
+                  elevation: 0,
                 ),
                 child: _loading
                     ? const SizedBox(
@@ -274,7 +242,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                             strokeWidth: 2.5, color: Colors.white),
                       )
                     : Text(
-                        'Confirmar',
+                        'Confirm Adding',
                         style: GoogleFonts.poppins(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
@@ -289,41 +257,45 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     );
   }
 
-  Widget _buildTextField({
+  Widget _inputField({
     required TextEditingController controller,
     required String hint,
-    Widget? suffix,
     int maxLines = 1,
+    Widget? trailing,
   }) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.border, width: 1.5),
+        border: Border.all(color: const Color(0xFFDDDDDD), width: 1.5),
       ),
-      child: TextField(
-        controller: controller,
-        maxLines: maxLines,
-        style: GoogleFonts.poppins(fontSize: 14, color: AppTheme.textPrimary),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle:
-              GoogleFonts.poppins(color: AppTheme.textHint, fontSize: 14),
-          suffixIcon: suffix != null
-              ? Padding(
-                  padding: const EdgeInsets.only(right: 12), child: suffix)
-              : null,
-          suffixIconConstraints:
-              const BoxConstraints(minWidth: 0, minHeight: 0),
-          border: InputBorder.none,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        ),
+      child: Stack(
+        children: [
+          TextField(
+            controller: controller,
+            maxLines: maxLines,
+            style:
+                GoogleFonts.poppins(fontSize: 14, color: AppTheme.textPrimary),
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle:
+                  GoogleFonts.poppins(color: AppTheme.textHint, fontSize: 14),
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            ),
+          ),
+          if (trailing != null)
+            Positioned(
+              right: 14,
+              top: 14,
+              child: trailing,
+            ),
+        ],
       ),
     );
   }
 
-  Widget _buildActionTile({
+  Widget _actionTile({
     required IconData icon,
     required String label,
     required VoidCallback onTap,
@@ -333,7 +305,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         decoration: BoxDecoration(
-          color: AppTheme.primaryLight,
+          color: const Color(0xFFE8F5EE),
           borderRadius: BorderRadius.circular(14),
         ),
         child: Row(
@@ -358,7 +330,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     );
   }
 
-  Widget _buildCategoryChips() {
+  Widget _buildCategories() {
     return Wrap(
       spacing: 10,
       runSpacing: 10,
@@ -368,13 +340,13 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
           onTap: () =>
               setState(() => _selectedCategory = isSelected ? '' : cat),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
             decoration: BoxDecoration(
               color: isSelected ? AppTheme.primary : Colors.white,
               borderRadius: BorderRadius.circular(30),
               border: Border.all(
-                color: isSelected ? AppTheme.primary : AppTheme.border,
+                color: isSelected ? AppTheme.primary : const Color(0xFFDDDDDD),
                 width: 1.5,
               ),
             ),

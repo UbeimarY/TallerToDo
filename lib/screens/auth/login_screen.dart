@@ -41,7 +41,6 @@ class _LoginScreenState extends State<LoginScreen> {
         email: _emailCtrl.text.trim(),
         password: _passwordCtrl.text,
       );
-      // AuthGate will automatically navigate to HomeScreen
     } on AuthException catch (e) {
       setState(() => _error = e.message);
     } catch (e) {
@@ -62,7 +61,6 @@ class _LoginScreenState extends State<LoginScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 30),
-              // Logo / Icon
               Container(
                 width: 64,
                 height: 64,
@@ -91,8 +89,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               const SizedBox(height: 40),
-
-              // Error banner
               if (_error != null) ...[
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -118,8 +114,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 20),
               ],
-
-              // Email
               Text('Correo electrónico', style: _labelStyle),
               const SizedBox(height: 8),
               TextFormField(
@@ -132,8 +126,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-
-              // Password
               Text('Contraseña', style: _labelStyle),
               const SizedBox(height: 8),
               TextFormField(
@@ -156,8 +148,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 onFieldSubmitted: (_) => _signIn(),
               ),
               const SizedBox(height: 32),
-
-              // Login button
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
@@ -175,8 +165,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-
-              // Register link
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [

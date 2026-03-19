@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
 import '../models/task_model.dart';
 import '../theme/app_theme.dart';
 
@@ -22,24 +21,15 @@ class TaskCard extends StatelessWidget {
     final minute = task.scheduledTime!.minute.toString().padLeft(2, '0');
     final period = hour >= 12 ? 'P.M' : 'A.M';
     final displayHour = hour > 12 ? hour - 12 : (hour == 0 ? 12 : hour);
+    if (task.scheduledTime!.minute == 0) return '$displayHour $period';
     return '$displayHour:$minute $period';
   }
 
-  Color get _timeColor {
-    if (task.isCompleted) return AppTheme.primary;
-    if (task.scheduledTime == null) return AppTheme.textSecondary;
-    final now = DateTime.now();
-    if (task.scheduledTime!.isBefore(now)) return AppTheme.warning;
-    return AppTheme.textSecondary;
-  }
+  Color get _chipBg =>
+      task.isCompleted ? const Color(0xFFE8FAF3) : const Color(0xFFFFF3E0);
 
-  Color get _timeBg {
-    if (task.isCompleted) return AppTheme.primaryLight;
-    if (task.scheduledTime == null) return AppTheme.border;
-    final now = DateTime.now();
-    if (task.scheduledTime!.isBefore(now)) return AppTheme.warningBg;
-    return AppTheme.border;
-  }
+  Color get _chipText =>
+      task.isCompleted ? AppTheme.primary : const Color(0xFFFF9800);
 
   @override
   Widget build(BuildContext context) {
@@ -60,90 +50,69 @@ class TaskCard extends StatelessWidget {
       onDismissed: (_) => onDelete(),
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         decoration: BoxDecoration(
-          color: task.isCompleted ? AppTheme.completedBg : Colors.white,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: task.isCompleted
-                ? AppTheme.primary.withOpacity(0.2)
-                : AppTheme.border,
+            color: const Color(0xFFEEEEEE),
             width: 1.5,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.03),
-              blurRadius: 8,
+              color: Colors.black.withValues(alpha: 0.03),
+              blurRadius: 6,
               offset: const Offset(0, 2),
             ),
           ],
         ),
         child: Row(
           children: [
-            // Checkbox
             GestureDetector(
               onTap: () => onToggle(!task.isCompleted),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
-                width: 24,
-                height: 24,
+                width: 22,
+                height: 22,
                 decoration: BoxDecoration(
                   color:
                       task.isCompleted ? AppTheme.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(5),
                   border: Border.all(
-                    color:
-                        task.isCompleted ? AppTheme.primary : AppTheme.textHint,
+                    color: task.isCompleted
+                        ? AppTheme.primary
+                        : const Color(0xFFBDBDBD),
                     width: 2,
                   ),
                 ),
                 child: task.isCompleted
                     ? const Icon(Icons.check_rounded,
-                        color: Colors.white, size: 14)
+                        color: Colors.white, size: 13)
                     : null,
               ),
             ),
-            const SizedBox(width: 14),
-
-            // Title + category
+            const SizedBox(width: 16),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    task.title,
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: task.isCompleted
-                          ? AppTheme.textSecondary
-                          : AppTheme.textPrimary,
-                      decoration: task.isCompleted
-                          ? TextDecoration.lineThrough
-                          : TextDecoration.none,
-                    ),
-                  ),
-                  if (task.category.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      task.category,
-                      style: GoogleFonts.poppins(
-                        fontSize: 11,
-                        color: AppTheme.textHint,
-                      ),
-                    ),
-                  ],
-                ],
+              child: Text(
+                task.title,
+                style: GoogleFonts.poppins(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: task.isCompleted
+                      ? AppTheme.textSecondary
+                      : AppTheme.textPrimary,
+                  decoration: task.isCompleted
+                      ? TextDecoration.lineThrough
+                      : TextDecoration.none,
+                ),
               ),
             ),
-
-            // Time chip
             if (_timeLabel.isNotEmpty)
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                 decoration: BoxDecoration(
-                  color: _timeBg,
+                  color: _chipBg,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -151,7 +120,7 @@ class TaskCard extends StatelessWidget {
                   style: GoogleFonts.poppins(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: _timeColor,
+                    color: _chipText,
                   ),
                 ),
               ),

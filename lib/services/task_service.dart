@@ -1,22 +1,84 @@
+import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/task_model.dart';
 
 class TaskService {
+  TaskService._internal();
+  static final TaskService _instance = TaskService._internal();
+  factory TaskService() => _instance;
+
   final SupabaseClient _supabase = Supabase.instance.client;
+  final StreamController<void> _refreshController =
+      StreamController<void>.broadcast();
 
   String get _userId => _supabase.auth.currentUser!.id;
 
-  // ── REALTIME STREAM ──────────────────────────────────────────────────────────
-  Stream<List<TaskModel>> tasksStream() {
-    return _supabase
+  Future<List<TaskModel>> fetchTasks() async {
+    final response = await _supabase
         .from('tasks')
-        .stream(primaryKey: ['id'])
+        .select()
         .eq('user_id', _userId)
-        .order('created_at', ascending: false)
-        .map((rows) => rows.map((row) => TaskModel.fromJson(row)).toList());
+        .order('created_at', ascending: false);
+
+    final rows = response as List<dynamic>;
+    final tasks = rows
+        .map((row) => TaskModel.fromJson(row as Map<String, dynamic>))
+        .toList();
+
+    tasks.sort((a, b) {
+      final aTime = a.scheduledTime;
+      final bTime = b.scheduledTime;
+
+      if (aTime == null && bTime == null) {
+        return b.createdAt.compareTo(a.createdAt);
+      }
+      if (aTime == null) return 1;
+      if (bTime == null) return -1;
+
+      final timeCompare = aTime.compareTo(bTime);
+      if (timeCompare != 0) return timeCompare;
+
+      return b.createdAt.compareTo(a.createdAt);
+    });
+
+    return tasks;
   }
 
-  // ── WEEKLY STATS ─────────────────────────────────────────────────────────────
+  Stream<List<TaskModel>> tasksStream() {
+    return _pollingTasksStream();
+  }
+
+  Stream<List<TaskModel>> _pollingTasksStream({
+    Duration interval = const Duration(seconds: 3),
+  }) async* {
+    yield await fetchTasks();
+    await for (final _ in _triggers(interval: interval)) {
+      yield await fetchTasks();
+    }
+  }
+
+  Stream<void> _triggers({required Duration interval}) {
+    late final StreamController<void> controller;
+    Timer? timer;
+    StreamSubscription<void>? refreshSub;
+
+    controller = StreamController<void>.broadcast(
+      onListen: () {
+        timer = Timer.periodic(interval, (_) => controller.add(null));
+        refreshSub = _refreshController.stream.listen((_) {
+          if (!controller.isClosed) controller.add(null);
+        });
+      },
+      onCancel: () async {
+        timer?.cancel();
+        await refreshSub?.cancel();
+        if (!controller.isClosed) await controller.close();
+      },
+    );
+
+    return controller.stream;
+  }
+
   Future<Map<String, int>> getWeeklyStats() async {
     final now = DateTime.now();
     final startOfWeek = now.subtract(Duration(days: now.weekday - 1));
@@ -39,7 +101,6 @@ class TaskService {
     return {'total': total, 'completed': completed};
   }
 
-  // ── CREATE ───────────────────────────────────────────────────────────────────
   Future<TaskModel> createTask({
     required String title,
     String? description,
@@ -58,19 +119,19 @@ class TaskService {
     final response =
         await _supabase.from('tasks').insert(data).select().single();
 
+    _refreshController.add(null);
     return TaskModel.fromJson(response);
   }
 
-  // ── TOGGLE COMPLETE ──────────────────────────────────────────────────────────
   Future<void> toggleTaskComplete(String taskId, bool isCompleted) async {
     await _supabase
         .from('tasks')
         .update({'is_completed': isCompleted})
         .eq('id', taskId)
         .eq('user_id', _userId);
+    _refreshController.add(null);
   }
 
-  // ── UPDATE ───────────────────────────────────────────────────────────────────
   Future<TaskModel> updateTask(TaskModel task) async {
     final response = await _supabase
         .from('tasks')
@@ -86,20 +147,20 @@ class TaskService {
         .select()
         .single();
 
+    _refreshController.add(null);
     return TaskModel.fromJson(response);
   }
 
-  // ── DELETE ───────────────────────────────────────────────────────────────────
   Future<void> deleteTask(String taskId) async {
     await _supabase
         .from('tasks')
         .delete()
         .eq('id', taskId)
         .eq('user_id', _userId);
+    _refreshController.add(null);
   }
 }
 
-// ── AUTH SERVICE ─────────────────────────────────────────────────────────────
 class AuthService {
   final SupabaseClient _supabase = Supabase.instance.client;
 

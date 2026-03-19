@@ -37,155 +37,150 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  double get _weeklyPercent {
-    if (_weeklyTotal == 0) return 0;
-    return _weeklyCompleted / _weeklyTotal;
-  }
+  double get _weeklyPercent =>
+      _weeklyTotal == 0 ? 0 : (_weeklyCompleted / _weeklyTotal).clamp(0.0, 1.0);
 
   int get _weeklyPending => _weeklyTotal - _weeklyCompleted;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            Expanded(
-              child: StreamBuilder<List<TaskModel>>(
-                stream: _taskService.tasksStream(),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(
-                      child: CircularProgressIndicator(color: AppTheme.primary),
-                    );
-                  }
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [AppTheme.primary, AppTheme.primaryDark],
+          ),
+        ),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(32),
+              child: Container(
+                color: Colors.white,
+                child: StreamBuilder<List<TaskModel>>(
+                  stream: _taskService.tasksStream(),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(
+                        child:
+                            CircularProgressIndicator(color: AppTheme.primary),
+                      );
+                    }
 
-                  if (snapshot.hasError) {
-                    return Center(
-                      child: Text(
-                        'Error al cargar tareas',
-                        style:
-                            GoogleFonts.poppins(color: AppTheme.textSecondary),
-                      ),
-                    );
-                  }
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: Text(
+                          'Error al cargar tareas',
+                          style: GoogleFonts.poppins(
+                              color: AppTheme.textSecondary),
+                        ),
+                      );
+                    }
 
-                  final allTasks = snapshot.data ?? [];
+                    final allTasks = snapshot.data ?? [];
+                    final now = DateTime.now();
+                    final startOfToday = DateTime(now.year, now.month, now.day);
+                    final startOfTomorrow =
+                        startOfToday.add(const Duration(days: 1));
 
-                  // Filter today's tasks
-                  final now = DateTime.now();
-                  final todayTasks = allTasks.where((t) {
-                    if (t.scheduledTime == null) return false;
-                    final d = t.scheduledTime!;
-                    return d.year == now.year &&
-                        d.month == now.month &&
-                        d.day == now.day;
-                  }).toList();
+                    final todayTasks = allTasks.where((t) {
+                      final scheduled = t.scheduledTime;
+                      if (scheduled == null) return false;
+                      return !scheduled.isBefore(startOfToday) &&
+                          scheduled.isBefore(startOfTomorrow);
+                    }).toList();
 
-                  final completedToday =
-                      todayTasks.where((t) => t.isCompleted).length;
+                    final futureTasks = allTasks.where((t) {
+                      final scheduled = t.scheduledTime;
+                      if (scheduled == null) return false;
+                      return !scheduled.isBefore(startOfTomorrow);
+                    }).toList();
 
-                  return ListView(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    children: [
-                      const SizedBox(height: 8),
-                      _buildWeeklyCard(),
-                      const SizedBox(height: 28),
-                      _buildTodaySectionHeader(
-                          todayTasks.length, completedToday),
-                      const SizedBox(height: 12),
-                      _buildProgressBar(todayTasks.length, completedToday),
-                      const SizedBox(height: 16),
-                      if (todayTasks.isEmpty)
-                        _buildEmptyState()
-                      else
-                        ...todayTasks.map(
-                          (task) => TaskCard(
-                            task: task,
-                            onToggle: (val) async {
-                              await _taskService.toggleTaskComplete(
-                                  task.id, val);
-                              _loadWeeklyStats();
-                            },
-                            onDelete: () async {
-                              await _taskService.deleteTask(task.id);
-                              _loadWeeklyStats();
-                            },
+                    final completedToday =
+                        todayTasks.where((t) => t.isCompleted).length;
+                    final visibleTasks = [...todayTasks, ...futureTasks];
+
+                    return Column(
+                      children: [
+                        Expanded(
+                          child: ListView(
+                            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                            children: [
+                              _buildWeeklyCard(),
+                              const SizedBox(height: 26),
+                              Row(
+                                children: [
+                                  Text(
+                                    'Today Tasks',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.textPrimary,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Text(
+                                    '$completedToday of ${todayTasks.length}',
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                      color: AppTheme.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              _buildProgressBar(
+                                  todayTasks.length, completedToday),
+                              const SizedBox(height: 16),
+                              if (visibleTasks.isEmpty)
+                                _buildEmptyState()
+                              else
+                                ...visibleTasks.map(
+                                  (task) => TaskCard(
+                                    task: task,
+                                    onToggle: (val) async {
+                                      await _taskService.toggleTaskComplete(
+                                          task.id, val);
+                                      _loadWeeklyStats();
+                                    },
+                                    onDelete: () async {
+                                      await _taskService.deleteTask(task.id);
+                                      _loadWeeklyStats();
+                                    },
+                                  ),
+                                ),
+                              const SizedBox(height: 18),
+                            ],
                           ),
                         ),
-                      const SizedBox(height: 100),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-      bottomNavigationBar: _buildBottomNav(),
-      floatingActionButton: _buildFAB(),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-    );
-  }
-
-  Widget _buildHeader() {
-    final user = Supabase.instance.client.auth.currentUser;
-    final email = user?.email ?? '';
-    final name = email.split('@').first;
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-      child: Row(
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Hola, ${name[0].toUpperCase()}${name.substring(1)} 👋',
-                style: GoogleFonts.poppins(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.textPrimary,
+                        _buildBottomBar(),
+                      ],
+                    );
+                  },
                 ),
               ),
-              Text(
-                'Organiza tu día con éxito',
-                style: GoogleFonts.poppins(
-                    fontSize: 12, color: AppTheme.textSecondary),
-              ),
-            ],
-          ),
-          const Spacer(),
-          GestureDetector(
-            onTap: () => _showSignOutDialog(),
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: AppTheme.primaryLight,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.person_outline_rounded,
-                  color: AppTheme.primary, size: 22),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildWeeklyCard() {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFEEEEEE), width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: AppTheme.primary.withOpacity(0.08),
-            blurRadius: 20,
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
             offset: const Offset(0, 4),
           ),
         ],
@@ -193,9 +188,9 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Row(
         children: [
           CircularPercentIndicator(
-            radius: 45,
-            lineWidth: 8,
-            percent: _weeklyPercent.clamp(0.0, 1.0),
+            radius: 42,
+            lineWidth: 7,
+            percent: _weeklyPercent,
             center: Text(
               '${(_weeklyPercent * 100).round()}%',
               style: GoogleFonts.poppins(
@@ -205,7 +200,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             progressColor: AppTheme.primary,
-            backgroundColor: AppTheme.primaryLight,
+            backgroundColor: const Color(0xFFE8F5EE),
             circularStrokeCap: CircularStrokeCap.round,
             animation: true,
             animationDuration: 800,
@@ -218,7 +213,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Row(
                   children: [
                     Text(
-                      'Tareas Semanales',
+                      'Weekly Tasks',
                       style: GoogleFonts.poppins(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -226,16 +221,20 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const Spacer(),
-                    const Icon(Icons.arrow_forward_rounded,
-                        size: 18, color: AppTheme.textSecondary),
+                    const Icon(
+                      Icons.arrow_forward,
+                      size: 18,
+                      color: AppTheme.textPrimary,
+                    ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 Row(
                   children: [
-                    _statChip(_weeklyTotal.toString(), AppTheme.textPrimary),
-                    const SizedBox(width: 12),
-                    _statChip(_weeklyPending.toString(), Colors.red),
+                    _statBox(_weeklyCompleted.toString(), AppTheme.primary),
+                    const SizedBox(width: 10),
+                    _statBox(
+                        _weeklyPending.toString(), const Color(0xFFE53935)),
                   ],
                 ),
               ],
@@ -246,88 +245,65 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _statChip(String value, Color color) {
+  Widget _statBox(String value, Color textColor) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
       decoration: BoxDecoration(
-        color: AppTheme.border,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFEEEEEE), width: 1.5),
       ),
       child: Text(
         value,
         style: GoogleFonts.poppins(
           fontWeight: FontWeight.w700,
-          fontSize: 14,
-          color: color,
+          fontSize: 15,
+          color: textColor,
         ),
       ),
-    );
-  }
-
-  Widget _buildTodaySectionHeader(int total, int completed) {
-    return Row(
-      children: [
-        Text(
-          'Tareas de Hoy',
-          style: GoogleFonts.poppins(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: AppTheme.textPrimary,
-          ),
-        ),
-        const Spacer(),
-        Text(
-          '$completed de $total',
-          style: GoogleFonts.poppins(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: AppTheme.textSecondary,
-          ),
-        ),
-      ],
     );
   }
 
   Widget _buildProgressBar(int total, int completed) {
     final progress = total == 0 ? 0.0 : completed / total;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(10),
       child: LinearProgressIndicator(
         value: progress,
-        minHeight: 8,
-        backgroundColor: AppTheme.primaryLight,
+        minHeight: 10,
+        backgroundColor: const Color(0xFFE0F2EB),
         valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.primary),
       ),
     );
   }
 
   Widget _buildEmptyState() {
-    return Center(
+    return Padding(
+      padding: const EdgeInsets.only(top: 34),
       child: Column(
         children: [
-          const SizedBox(height: 40),
           Container(
-            width: 72,
-            height: 72,
+            width: 64,
+            height: 64,
             decoration: BoxDecoration(
               color: AppTheme.primaryLight,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(18),
             ),
             child: const Icon(Icons.task_alt_rounded,
-                color: AppTheme.primary, size: 36),
+                color: AppTheme.primary, size: 32),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Text(
-            'Sin tareas para hoy',
+            'No tasks for today',
             style: GoogleFonts.poppins(
-              fontSize: 16,
+              fontSize: 15,
               fontWeight: FontWeight.w600,
               color: AppTheme.textPrimary,
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            'Toca + para añadir tu primera tarea',
+            'Tap + to add your first task',
             style: GoogleFonts.poppins(
                 fontSize: 13, color: AppTheme.textSecondary),
           ),
@@ -336,52 +312,59 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildBottomNav() {
-    return BottomAppBar(
-      shape: const CircularNotchedRectangle(),
-      notchMargin: 8,
-      color: Colors.white,
-      elevation: 8,
-      child: SizedBox(
-        height: 60,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            _navItem(Icons.home_rounded, 0),
-            _navItem(Icons.list_alt_rounded, 1),
-            const SizedBox(width: 48), // FAB space
-            _navItem(Icons.bar_chart_rounded, 2),
-            _navItem(Icons.settings_rounded, 3),
-          ],
+  Widget _buildBottomBar() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(
+          top: BorderSide(color: Color(0xFFEFEFEF), width: 1.2),
         ),
       ),
-    );
-  }
-
-  Widget _navItem(IconData icon, int index) {
-    final isSelected = _selectedTab == index;
-    return IconButton(
-      icon: Icon(
-        icon,
-        color: isSelected ? AppTheme.primary : AppTheme.textHint,
-        size: 26,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          _navIcon(Icons.home_rounded, 0, onLongPress: _showSignOutDialog),
+          _navIcon(Icons.description_outlined, 1),
+          _navIcon(Icons.pie_chart_outline_rounded, 2),
+          _addButton(),
+        ],
       ),
-      onPressed: () => setState(() => _selectedTab = index),
     );
   }
 
-  Widget _buildFAB() {
-    return FloatingActionButton(
-      onPressed: () async {
+  Widget _navIcon(IconData icon, int index, {VoidCallback? onLongPress}) {
+    final isSelected = _selectedTab == index;
+    final color = isSelected ? AppTheme.primary : const Color(0xFFBDBDBD);
+    return GestureDetector(
+      onLongPress: onLongPress,
+      child: IconButton(
+        onPressed: () => setState(() => _selectedTab = index),
+        icon: Icon(icon, color: color, size: 26),
+        splashRadius: 24,
+      ),
+    );
+  }
+
+  Widget _addButton() {
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: () async {
         await Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const AddTaskScreen()),
         );
         _loadWeeklyStats();
       },
-      backgroundColor: AppTheme.primary,
-      elevation: 4,
-      child: const Icon(Icons.add_rounded, color: Colors.white, size: 30),
+      child: Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: AppTheme.primary,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
+      ),
     );
   }
 
@@ -390,18 +373,14 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          'Cerrar sesión',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
-        ),
-        content: Text(
-          '¿Deseas cerrar tu sesión?',
-          style: GoogleFonts.poppins(color: AppTheme.textSecondary),
-        ),
+        title: Text('Sign out',
+            style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+        content: Text('Do you want to sign out?',
+            style: GoogleFonts.poppins(color: AppTheme.textSecondary)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancelar',
+            child: Text('Cancel',
                 style: GoogleFonts.poppins(color: AppTheme.textSecondary)),
           ),
           ElevatedButton(
@@ -409,7 +388,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Navigator.pop(ctx);
               await Supabase.instance.client.auth.signOut();
             },
-            child: const Text('Salir'),
+            child: const Text('Sign out'),
           ),
         ],
       ),
